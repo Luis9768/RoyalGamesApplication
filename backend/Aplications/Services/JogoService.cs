@@ -94,7 +94,7 @@ namespace RoyalGamess.Aplications.Services
                 Preco = criarDto.Preco,
                 Descricao = criarDto.Descricao,
                 Imagem = ImagemParaByte.ConverterImagem(criarDto.Imagem),
-                StatusJogo = true,
+                StatusJogo = criarDto.StatusJogo,
                 UsuarioIdFK = usuarioId,
                 ClassificaçãoIdFK = criarDto.classificacaoId
             };

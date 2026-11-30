@@ -1,22 +1,26 @@
 services:
   db:
-    image: postgres:16-alpine
-    container_name: royalgames-postgres
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: royalgames-sqlserver
     restart: always
     environment:
-      POSTGRES_DB: royal_games
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "RoyalGames@2026!"
+      MSSQL_PID: "Developer"
     ports:
-      - "5432:5432"
+      - "${SQLSERVER_PORT:-1433}:1433"
     volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./SQL/RoyalGamesPostgres.sql:/docker-entrypoint-initdb.d/init.sql
+      - sqldata:/var/opt/mssql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d royal_games"]
-      interval: 5s
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'RoyalGames@2026!' -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'RoyalGames@2026!' -Q 'SELECT 1'"
+        ]
+      interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 15s
 
   backend:
     build:
@@ -27,7 +31,7 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=http://+:8080
-      - ConnectionStrings__Default=Host=db;Port=5432;Database=royal_games;Username=postgres;Password=postgres
+      - ConnectionStrings__Default=Server=db,1433;Database=Royal_Gamess;User Id=sa;Password=RoyalGames@2026!;TrustServerCertificate=True;
       - Jwt__Key=SENHA_SUPER_SECRETA_CRIACAO_DA_CHAVE_JWT_32
       - Jwt__Issuer=RoyalGamessApi
       - Jwt__Audience=RoyalGamessFront
@@ -42,17 +46,15 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-      args:
-        - NEXT_PUBLIC_API_URL=http://localhost:5000/api
     container_name: royalgames-frontend
     restart: always
     environment:
       - NODE_ENV=production
-      - NEXT_PUBLIC_API_URL=http://localhost:5000/api
+      - BACKEND_INTERNAL_URL=http://backend:8080/api
     ports:
       - "3000:3000"
     depends_on:
       - backend
 
 volumes:
-  pgdata:
+  sqldata:

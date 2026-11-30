@@ -132,18 +132,17 @@ namespace RoyalGamess.Controllers
 
         [HttpDelete("{id}")]
         [Authorize]
-
         public ActionResult Delete(int id)
         {
             try
             {
                 _service.Remover(id);
-                return StatusCode(204, id);
+                return NoContent();
             }
 
             catch (DomainException ex)
             {
-                return StatusCode(400, ex);
+                return BadRequest(ex.Message);
             }
         }
 

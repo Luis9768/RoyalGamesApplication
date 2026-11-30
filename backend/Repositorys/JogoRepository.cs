@@ -100,7 +100,7 @@ namespace RoyalGamess.Repositorys
             jogoAtualizar.Nome = jogo.Nome;
             jogoAtualizar.Preco = jogo.Preco;
             jogoAtualizar.Descricao = jogo.Descricao;
-            //jogoAtualizar.ClassificaçãoIdFK = classificacaoId;
+            jogoAtualizar.ClassificaçãoIdFK = jogo.ClassificaçãoIdFK;
 
             if (jogo.Imagem != null && jogo.Imagem.Length > 0)
                 jogoAtualizar.Imagem = jogo.Imagem;
@@ -136,7 +136,7 @@ namespace RoyalGamess.Repositorys
             if (jogoBanco == null)
                 return;
 
-            _context.Jogo.Remove(jogoBanco);
+            jogoBanco.StatusJogo = false;
             _context.SaveChanges();
         }
 

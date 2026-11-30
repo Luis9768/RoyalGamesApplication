@@ -7,7 +7,11 @@ using RoyalGamess.Aplications.Services;
 using RoyalGamess.Contexts;
 using RoyalGamess.Interfaces;
 using RoyalGamess.Repositorys;
+using System.Globalization;
 using System.Text;
+
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,16 +49,15 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// Configuração de conexão PostgreSQL (com suporte a Default e DATABASE_URL)
-string? rawConnStr = builder.Configuration.GetConnectionString("Default") 
-                     ?? Environment.GetEnvironmentVariable("DATABASE_URL")
-                     ?? builder.Configuration["DATABASE_URL"];
-
-string connectionString = ParsePostgresConnectionString(rawConnStr);
+// Configuração de conexão SQL Server (com suporte a ConnectionStrings:Default e DATABASE_URL)
+string connectionString = builder.Configuration.GetConnectionString("Default")
+                          ?? Environment.GetEnvironmentVariable("DATABASE_URL")
+                          ?? builder.Configuration["DATABASE_URL"]
+                          ?? "Server=localhost;Database=Royal_Gamess;Trusted_Connection=True;TrustServerCertificate=True;";
 
 builder.Services.AddDbContext<Royal_GamesssContext>(options =>
 {
-    options.UseNpgsql(connectionString);
+    options.UseSqlServer(connectionString);
 });
 
 // Usurio
@@ -149,18 +152,32 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();      
 
-// Inicialização automática do schema e seed do banco PostgreSQL
+// Inicialização automática do schema e seed do banco SQL Server (com retry para aguardar container subir)
 using (var scope = app.Services.CreateScope())
 {
-    try
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    var context = scope.ServiceProvider.GetRequiredService<Royal_GamesssContext>();
+
+    const int maxTentativas = 5;
+    for (int tentativa = 1; tentativa <= maxTentativas; tentativa++)
     {
-        var context = scope.ServiceProvider.GetRequiredService<Royal_GamesssContext>();
-        RoyalGamess.Aplications.Data.DbInitializer.Initialize(context);
-    }
-    catch (Exception ex)
-    {
-        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-        logger.LogError(ex, "Erro ao inicializar/conectar com o PostgreSQL.");
+        try
+        {
+            RoyalGamess.Aplications.Data.DbInitializer.Initialize(context);
+            break;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Tentativa {Tentativa}/{Max} ao inicializar/conectar com o SQL Server.", tentativa, maxTentativas);
+            if (tentativa == maxTentativas)
+            {
+                logger.LogError(ex, "Erro ao inicializar/conectar com o SQL Server após {Max} tentativas.", maxTentativas);
+            }
+            else
+            {
+                Thread.Sleep(3000);
+            }
+        }
     }
 }
 
@@ -172,46 +189,24 @@ app.UseSwaggerUI(c =>
     c.RoutePrefix = "swagger";
 });
 
+// Garantir parsing decimal invariante (ex.: "149.90" vindo de FormData) independente do idioma do SO
+var invariantCulture = CultureInfo.InvariantCulture;
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new Microsoft.AspNetCore.Localization.RequestCulture(invariantCulture),
+    SupportedCultures = new List<CultureInfo> { invariantCulture },
+    SupportedUICultures = new List<CultureInfo> { invariantCulture }
+});
+
 // Ordem correta de middlewares no ASP.NET Core
 app.UseCors("AllowAll");
 
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Endpoint de Health Check para Easypanel / Docker
+// Endpoint de Health Check para Docker / monitoramento
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy", timestamp = DateTime.UtcNow }));
 
 app.MapControllers();
 
 app.Run();
-
-// Helper para converter URLs do tipo postgres:// ou postgresql:// para string de conexão compatível com Npgsql
-static string ParsePostgresConnectionString(string? connStr)
-{
-    if (string.IsNullOrWhiteSpace(connStr))
-    {
-        return "Host=localhost;Port=5432;Database=royal_games;Username=postgres;Password=postgres";
-    }
-
-    if (connStr.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
-        connStr.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
-    {
-        try
-        {
-            var uri = new Uri(connStr);
-            var userInfo = uri.UserInfo.Split(':');
-            var user = userInfo.Length > 0 ? userInfo[0] : "postgres";
-            var pass = userInfo.Length > 1 ? userInfo[1] : "";
-            var db = uri.AbsolutePath.TrimStart('/');
-            var port = uri.Port > 0 ? uri.Port : 5432;
-
-            return $"Host={uri.Host};Port={port};Database={db};Username={user};Password={pass};TrustServerCertificate=true;";
-        }
-        catch
-        {
-            return connStr;
-        }
-    }
-
-    return connStr;
-}

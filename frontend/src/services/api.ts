@@ -7,7 +7,7 @@ const getBaseUrl = () => {
       ? process.env.NEXT_PUBLIC_API_URL
       : `${process.env.NEXT_PUBLIC_API_URL}/`;
   }
-  return "http://localhost:5000/api/";
+  return "/api/";
 };
 
 export const api = axios.create({
@@ -35,7 +35,7 @@ export const resolveImageUrl = (url?: string | null): string => {
   if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("data:")) {
     return url;
   }
-  const base = api.defaults.baseURL || "http://localhost:5000/api/";
+  const base = api.defaults.baseURL || "/api/";
   const cleanBase = base.endsWith("/") ? base : `${base}/`;
   const cleanUrl = url.startsWith("/") ? url.slice(1) : url;
   return `${cleanBase}${cleanUrl}`;

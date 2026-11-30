@@ -9,7 +9,7 @@ namespace RoyalGamess.Aplications.Data
     {
         public static void Initialize(Royal_GamesssContext context)
         {
-            // Garante que o schema/tabelas existam no PostgreSQL
+            // Garante que o schema/tabelas existam no SQL Server
             context.Database.EnsureCreated();
 
             // 1. Semear Usuário Admin se não houver usuários

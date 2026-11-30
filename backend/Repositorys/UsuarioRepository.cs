@@ -45,7 +45,7 @@ namespace RoyalGamess.Repositorys
             {
                 return;
             }
-            _context.Usuario.Remove(usuario);
+            usuario.StatusUsuario = false;
             _context.SaveChanges();
         }
 

@@ -37,7 +37,7 @@ public partial class Royal_GamesssContext : DbContext
     {
         if (!optionsBuilder.IsConfigured)
         {
-            optionsBuilder.UseNpgsql("Host=localhost;Port=5432;Database=royal_games;Username=postgres;Password=postgres");
+            optionsBuilder.UseSqlServer("Server=localhost;Database=Royal_Gamess;Trusted_Connection=True;TrustServerCertificate=True;");
         }
     }
 
